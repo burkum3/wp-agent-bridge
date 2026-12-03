@@ -22,6 +22,7 @@ class WPAB_Hub {
 		add_action( 'admin_post_wpab_site_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_wpab_site_delete', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_wpab_site_test', array( __CLASS__, 'handle_test' ) );
+		add_action( 'admin_post_wpab_claude_config', array( __CLASS__, 'handle_claude_config' ) );
 	}
 
 	public static function defs() {
@@ -322,8 +323,60 @@ class WPAB_Hub {
 		submit_button( $edit ? 'Guardar cambios' : 'Añadir web' );
 		echo '</form>';
 
+		self::claude_box();
 		WPAB_Abilities::render_toggles( self::defs() );
 		echo '<p>Servidor MCP: <code>' . esc_html( rest_url( 'wpab/mcp' ) ) . '</code> · ID <code>' . esc_html( self::MCP_SERVER ) . '</code></p>';
+	}
+
+	/** Caja «Conectar Claude Desktop»: botón y, justo después de pulsarlo, el JSON listo para pegar. */
+	private static function claude_box() {
+		$key  = 'wpab_claude_json_' . get_current_user_id();
+		$json = get_transient( $key );
+		delete_transient( $key );
+		echo '<h2>Conectar Claude Desktop</h2>';
+		if ( $json ) {
+			echo '<div class="notice notice-success inline"><p><strong>Pega esto en <code>%APPDATA%\\Claude\\claude_desktop_config.json</code> y reinicia Claude Desktop.</strong> No se volverá a mostrar. Si ya tienes otros servidores, añade solo el bloque <code>"wp-agent-bridge"</code> dentro de <code>"mcpServers"</code>.</p>';
+			printf( '<textarea id="wpab-claude-json" class="large-text code" rows="16" readonly>%s</textarea>', esc_textarea( $json ) );
+			echo '<p><button type="button" class="button button-primary" onclick="navigator.clipboard.writeText(document.getElementById(\'wpab-claude-json\').value);this.textContent=\'Copiado ✔\'">Copiar</button></p></div>';
+			return;
+		}
+		echo '<p>Crea una contraseña de aplicación para tu usuario y te da la configuración completa para copiar y pegar. Si ya había una de WP Agent Bridge, se sustituye.</p>';
+		self::post_button( 'wpab_claude_config', 'claude', 'Generar configuración para Claude Desktop' );
+	}
+
+	public static function handle_claude_config() {
+		WPAB_Settings::check( 'wpab_claude_config_claude' );
+		$user = wp_get_current_user();
+		$name = 'Claude Desktop (WP Agent Bridge)';
+		// Una sola contraseña activa: borra las anteriores con el mismo nombre.
+		foreach ( WP_Application_Passwords::get_user_application_passwords( $user->ID ) as $item ) {
+			if ( $name === $item['name'] ) {
+				WP_Application_Passwords::delete_application_password( $user->ID, $item['uuid'] );
+			}
+		}
+		$created = WP_Application_Passwords::create_new_application_password( $user->ID, array( 'name' => $name ) );
+		if ( is_wp_error( $created ) ) {
+			WPAB_Settings::back( 'No se pudo crear la contraseña de aplicación: ' . $created->get_error_message() );
+		}
+		$config = array(
+			'mcpServers' => array(
+				'wp-agent-bridge' => array(
+					'command' => 'npx',
+					'args'    => array( '-y', '@automattic/mcp-wordpress-remote@latest' ),
+					'env'     => array(
+						'WP_API_URL'                   => rest_url( 'wpab/mcp' ),
+						'WP_API_USERNAME'              => $user->user_login,
+						'WP_API_PASSWORD'              => $created[0],
+						'OAUTH_ENABLED'                => 'false',
+						'WP_API_TIMEOUT_MS'            => '600000',
+						// Node no confía en el certificado de Local; solo afecta a la conexión con este hub.
+						'NODE_TLS_REJECT_UNAUTHORIZED' => '0',
+					),
+				),
+			),
+		);
+		set_transient( 'wpab_claude_json_' . $user->ID, wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), 2 * MINUTE_IN_SECONDS );
+		WPAB_Settings::back();
 	}
 
 	private static function post_button( $action, $id, $label, $confirm = '' ) {

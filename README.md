@@ -78,9 +78,10 @@ El archivo de configuración de Claude Desktop en Windows es `%APPDATA%\Claude\c
 
 ### Opción A (recomendada): HTTP con `@automattic/mcp-wordpress-remote`
 
-1. En el hub, ve a **Usuarios → Perfil → Contraseñas de aplicación**, crea una llamada «Claude Desktop» y cópiala. Local define el entorno como `local`, así que WordPress permite contraseñas de aplicación aunque el certificado no sea de confianza.
-2. Necesitas Node.js instalado (`npx`).
-3. Configuración:
+1. Necesitas Node.js instalado (`npx`).
+2. En el hub, ve a **Ajustes → WP Agent Bridge → Conectar Claude Desktop** y pulsa **Generar configuración para Claude Desktop**. El hub crea la contraseña de aplicación de tu usuario y te muestra el JSON completo, ya relleno. Pulsa **Copiar**, pégalo en `claude_desktop_config.json` y reinicia Claude Desktop. Si vuelves a pulsar el botón, la contraseña anterior se sustituye.
+
+Si prefieres hacerlo a mano, crea la contraseña en **Usuarios → Perfil → Contraseñas de aplicación** y usa esta plantilla:
 
 ```json
 {
