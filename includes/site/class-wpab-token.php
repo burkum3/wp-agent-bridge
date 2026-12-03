@@ -14,7 +14,7 @@ class WPAB_Token {
 	const HEADER    = 'HTTP_X_WPAB_TOKEN';
 	const MAX_FAILS = 5;
 	const LOCK      = 15 * MINUTE_IN_SECONDS;
-	const ROUTE     = '#^/wp-abilities/v1/wpab/[a-z0-9-]+(/run)?$#';
+	const ROUTE     = '#^/wp-abilities/v1/abilities/wpab/[a-z0-9-]+(/run)?$#';
 
 	public static function init() {
 		// Prioridad 90: antes de rest_cookie_check_errors (100).

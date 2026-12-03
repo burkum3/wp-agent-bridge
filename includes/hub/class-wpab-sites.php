@@ -119,7 +119,7 @@ class WPAB_Sites {
 		}
 
 		// ?rest_route= funciona aunque la web no tenga enlaces permanentes.
-		$url  = add_query_arg( 'rest_route', '/wp-abilities/v1/' . $ability . '/run', trailingslashit( $site['url'] ) );
+		$url  = add_query_arg( 'rest_route', '/wp-abilities/v1/abilities/' . $ability . '/run', trailingslashit( $site['url'] ) );
 		$args = array(
 			'timeout'   => in_array( $ability, array( 'wpab/update', 'wpab/install-plugin' ), true ) ? 300 : 60,
 			'headers'   => array(

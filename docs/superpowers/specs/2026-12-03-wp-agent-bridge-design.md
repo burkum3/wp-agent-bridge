@@ -25,7 +25,7 @@ WordPress 6.9+ (Abilities API en el núcleo), PHP 8.0+, MCP Adapter 0.7.x (wordp
 
 ### Modo SITIO
 - **Token**: se genera con `random_bytes(32)`, se muestra una sola vez y se guarda solo su SHA-256. Se puede regenerar y revocar.
-- **Autenticación**: filtro `rest_authentication_errors` (se ejecuta solo en peticiones REST). Si la cabecera `X-WPAB-Token` va a una ruta `wp-abilities/v1/wpab/*`, por HTTPS, y el hash coincide (`hash_equals`), actúa como el **administrador existente elegido en Ajustes** (no se crean usuarios). Cualquier otra ruta con token se rechaza (403).
+- **Autenticación**: filtro `rest_authentication_errors` (se ejecuta solo en peticiones REST). Si la cabecera `X-WPAB-Token` va a una ruta `wp-abilities/v1/abilities/wpab/*`, por HTTPS, y el hash coincide (`hash_equals`), actúa como el **administrador existente elegido en Ajustes** (no se crean usuarios). Cualquier otra ruta con token se rechaza (403).
 - **Límite de intentos**: 5 fallos por IP en 15 minutos (transient) y luego 403 durante 15 minutos.
 - **Abilities** (categoría `wpab-mantenimiento`, `show_in_rest`, cada una se puede desactivar):
   `wpab/site-info`, `wpab/list-content`, `wpab/get-content`, `wpab/list-updates`, `wpab/install-plugin`, `wpab/toggle-plugin`, `wpab/update` (plugins, temas o núcleo con el Upgrader y `Automatic_Upgrader_Skin`).
@@ -34,7 +34,7 @@ WordPress 6.9+ (Abilities API en el núcleo), PHP 8.0+, MCP Adapter 0.7.x (wordp
 ### Modo HUB
 - **Webs**: opción `wpab_sites`. Cada web lleva nombre, URL, token (opcional) y FTP (opcional: protocolo ftp/ftps/sftp, host, puerto, usuario, contraseña y ruta raíz). Una web sin WordPress es una web con solo FTP. Los secretos se cifran con `sodium_crypto_secretbox` y una clave derivada de `wp_salt('auth')` y `wp_salt('secure_auth')`. Si se cambian los salts hay que volver a introducir los secretos (lo explica el README).
 - **Panel**: alta, edición y borrado; botón «Probar conexión» (WP y FTP); tabla de estado.
-- **Llamadas remotas**: a la API REST del núcleo `wp-abilities/v1/{ability}/run` con `wp_remote_request`. Usa GET para las de solo lectura, POST para las demás y DELETE para las destructivas, si la prueba en vivo lo confirma.
+- **Llamadas remotas**: a la API REST del núcleo `wp-abilities/v1/abilities/{ability}/run` con `wp_remote_request`. Usa GET para las de solo lectura, POST para las demás y DELETE para las destructivas, si la prueba en vivo lo confirma.
 - **Lotes**: `wpab/run-remote` acepta una lista de webs, procesa como mucho 5 por llamada (con `set_time_limit` por web) y devuelve los resultados y las webs `pendientes`, para que Claude vuelva a llamar con el resto. Si una web falla, queda marcada y el lote sigue.
 - **FTP** (`wpab/ftp-list`, `ftp-read`, `ftp-write`, `ftp-delete`, `ftp-rename`, `ftp-mkdir`): FTP y FTPS con la extensión `ftp` de PHP y SFTP con phpseclib 3 incluida en `lib/`. El contenido viaja como texto o como base64 para binarios. Las de escritura se marcan `destructive`, así que Claude Desktop pide permiso en cada uso. El README avisa de no pulsar «Permitir siempre» en esas herramientas.
 - **MCP**: un servidor propio `wpab-hub` (`mcp_adapter_init` → `create_server`) que expone solo las abilities del hub. Conexión recomendada desde Claude Desktop: HTTP con `@automattic/mcp-wordpress-remote` y una contraseña de aplicación del hub local. STDIO (`wp mcp-adapter serve`) se documenta como alternativa.

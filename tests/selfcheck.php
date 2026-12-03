@@ -49,9 +49,9 @@ $code = static fn( $r ) => is_wp_error( $r ) ? $r->get_error_code() : $r;
 $token = 'wpab_' . bin2hex( random_bytes( 32 ) );
 update_option( WPAB_Token::HASH, hash( 'sha256', $token ) );
 update_option( WPAB_Token::USER, 7 );
-$run = '/wp-abilities/v1/wpab/site-info/run';
+$run = '/wp-abilities/v1/abilities/wpab/site-info/run';
 check( 'ruta ajena rechazada', 'wpab_route' === $code( WPAB_Token::check( $token, '/wp/v2/users', true, '1.1.1.1' ) ) );
-check( 'ability de otro plugin rechazada', 'wpab_route' === $code( WPAB_Token::check( $token, '/wp-abilities/v1/otro/cosa/run', true, '1.1.1.1' ) ) );
+check( 'ability de otro plugin rechazada', 'wpab_route' === $code( WPAB_Token::check( $token, '/wp-abilities/v1/abilities/otro/cosa/run', true, '1.1.1.1' ) ) );
 check( 'sin HTTPS rechazado', 'wpab_https' === $code( WPAB_Token::check( $token, $run, false, '1.1.1.1' ) ) );
 check( 'token válido → admin 7', 7 === WPAB_Token::check( $token, $run, true, '1.1.1.1' ) );
 for ( $i = 0; $i < 5; $i++ ) {

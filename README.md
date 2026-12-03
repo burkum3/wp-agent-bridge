@@ -27,7 +27,7 @@ Requisitos: WordPress 6.9 o superior (trae la Abilities API) y PHP 8.0 o superio
 5. Si quieres, desactiva las abilities que no quieras permitir en esa web.
 
 Seguridad del modo SITIO:
-- El token solo se acepta en las rutas `wp-abilities/v1/wpab/*`. No da acceso a wp-admin, al resto de la API REST ni a abilities de otros plugins.
+- El token solo se acepta en las rutas `wp-abilities/v1/abilities/wpab/*`. No da acceso a wp-admin, al resto de la API REST ni a abilities de otros plugins.
 - Solo funciona por **HTTPS**. Tras 5 intentos fallidos desde una IP, esa IP queda bloqueada 15 minutos.
 - Puedes **regenerar** el token (el anterior deja de funcionar) o **revocarlo** en cualquier momento.
 - Cada acción se apunta en el **Registro** de esa misma página: fecha, ability, parámetros y resultado.
