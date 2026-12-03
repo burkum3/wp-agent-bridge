@@ -27,6 +27,10 @@ function wp_salt( $s ) { return "salt-$s"; }
 function current_time() { return '2026-12-03 00:00:00'; }
 function add_action() {}
 function add_filter() {}
+function sanitize_key( $k ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $k ) ); }
+function sanitize_title( $t ) { return strtolower( preg_replace( '/\W+/', '-', $t ) ); }
+function wp_generate_password() { return 'AbX9'; }
+function untrailingslashit( $u ) { return rtrim( $u, '/' ); }
 function wp_json_encode( $v, $f = 0 ) { return json_encode( $v, $f ); }
 function rest_url( $p ) { return 'https://hubmdp.local/wp-json/' . $p; }
 
@@ -79,6 +83,13 @@ $r = WPAB_Hub::run( array( 'sites' => array( 'a', 'b', 'c', 'd', 'e', 'f', 'g' )
 check( 'lote de 5, fallos anotados, 2 pendientes', 5 === $r['done'] && 5 === $r['failed'] && array( 'f', 'g' ) === $r['pending'] );
 $r = WPAB_Hub::run( array( 'sites' => array( 'a', 'b' ), 'ability' => 'wpab/update' ) );
 check( 'update va de una en una', 1 === $r['done'] && array( 'b' ) === $r['pending'] );
+
+// IDs: los botones leen el ID con sanitize_key; debe encontrar la web.
+update_option( WPAB_Sites::OPTION, array() );
+$id = WPAB_Sites::save( array( 'id' => '', 'name' => 'Prueba', 'url' => 'https://x.local/', 'token' => '', 'ftp' => array( 'protocol' => '', 'host' => '', 'port' => 0, 'user' => '', 'pass' => '', 'root' => '' ) ) );
+check( 'ID nuevo en minúsculas y encontrable', $id === sanitize_key( $id ) && null !== WPAB_Sites::get( sanitize_key( $id ) ) );
+update_option( WPAB_Sites::OPTION, array( 'vieja-AbX9' => array( 'id' => 'vieja-AbX9', 'name' => 'Vieja' ) ) );
+check( 'web guardada con mayúsculas se corrige', 'Vieja' === ( WPAB_Sites::get( sanitize_key( 'vieja-AbX9' ) )['name'] ?? '' ) );
 
 // Configuración de Claude Desktop: conserva lo que había y deja copia.
 $dir  = sys_get_temp_dir() . '/wpab-claude-' . getmypid();

@@ -13,7 +13,18 @@ class WPAB_Sites {
 
 	/** @return array id => web */
 	public static function all() {
-		return (array) get_option( self::OPTION, array() );
+		$sites = (array) get_option( self::OPTION, array() );
+		// La 0.1.0 creaba IDs con mayúsculas y los botones los leen con sanitize_key (minúsculas): se corrigen una vez.
+		if ( array_keys( $sites ) !== array_map( 'strtolower', array_keys( $sites ) ) ) {
+			$fixed = array();
+			foreach ( $sites as $site ) {
+				$site['id']           = strtolower( $site['id'] );
+				$fixed[ $site['id'] ] = $site;
+			}
+			update_option( self::OPTION, $fixed, false );
+			$sites = $fixed;
+		}
+		return $sites;
 	}
 
 	/** @return array|null */
@@ -29,7 +40,7 @@ class WPAB_Sites {
 	 */
 	public static function save( array $in ) {
 		$sites = self::all();
-		$id    = $in['id'] ? $in['id'] : sanitize_key( sanitize_title( $in['name'] ) ) . '-' . wp_generate_password( 4, false );
+		$id    = $in['id'] ? $in['id'] : sanitize_key( sanitize_title( $in['name'] ) . '-' . wp_generate_password( 4, false ) ); // sanitize_key: minúsculas, igual que al leerlo de los botones.
 		$old   = $sites[ $id ] ?? array();
 
 		$sites[ $id ] = array(
