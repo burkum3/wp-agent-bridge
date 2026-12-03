@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar que la versión del plugin coincide con el tag
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          grep -q "Version: $V$" wp-agent-bridge.php || { echo "La cabecera no dice Version: $V"; exit 1; }
+          grep -q "'WPAB_VERSION', '$V'" wp-agent-bridge.php || { echo "WPAB_VERSION no es $V"; exit 1; }
+
+      - name: Crear wp-agent-bridge.zip
+        run: |
+          mkdir -p build/wp-agent-bridge
+          rsync -a --exclude='.git*' --exclude=build --exclude=docs --exclude=tests ./ build/wp-agent-bridge/
+          cd build && zip -rq wp-agent-bridge.zip wp-agent-bridge
+
+      - name: Adjuntar a la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/wp-agent-bridge.zip --generate-notes \
+            || gh release upload "$GITHUB_REF_NAME" build/wp-agent-bridge.zip --clobber
