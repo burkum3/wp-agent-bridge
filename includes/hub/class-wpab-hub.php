@@ -328,20 +328,76 @@ class WPAB_Hub {
 		echo '<p>Servidor MCP: <code>' . esc_html( rest_url( 'wpab/mcp' ) ) . '</code> · ID <code>' . esc_html( self::MCP_SERVER ) . '</code></p>';
 	}
 
-	/** Caja «Conectar Claude Desktop»: botón y, justo después de pulsarlo, el JSON listo para pegar. */
+	/** Caja «Conectar Claude Desktop»: un botón que deja Claude Desktop configurado. */
 	private static function claude_box() {
 		$key  = 'wpab_claude_json_' . get_current_user_id();
 		$json = get_transient( $key );
 		delete_transient( $key );
 		echo '<h2>Conectar Claude Desktop</h2>';
 		if ( $json ) {
-			echo '<div class="notice notice-success inline"><p><strong>Pega esto en <code>%APPDATA%\\Claude\\claude_desktop_config.json</code> y reinicia Claude Desktop.</strong> No se volverá a mostrar. Si ya tienes otros servidores, añade solo el bloque <code>"wp-agent-bridge"</code> dentro de <code>"mcpServers"</code>.</p>';
-			printf( '<textarea id="wpab-claude-json" class="large-text code" rows="16" readonly>%s</textarea>', esc_textarea( $json ) );
-			echo '<p><button type="button" class="button button-primary" onclick="navigator.clipboard.writeText(document.getElementById(\'wpab-claude-json\').value);this.textContent=\'Copiado ✔\'">Copiar</button></p></div>';
-			return;
+			// Solo si no se pudo escribir el archivo: plan B para copiar a mano.
+			printf( '<div class="notice notice-warning inline"><p>No pude escribir la configuración de Claude Desktop yo solo. Copia esto en <code>%s</code>:</p>', esc_html( self::claude_config_path() ) );
+			printf( '<textarea class="large-text code" rows="16" readonly onclick="this.select()">%s</textarea></div>', esc_textarea( $json ) );
 		}
-		echo '<p>Crea una contraseña de aplicación para tu usuario y te da la configuración completa para copiar y pegar. Si ya había una de WP Agent Bridge, se sustituye.</p>';
-		self::post_button( 'wpab_claude_config', 'claude', 'Generar configuración para Claude Desktop' );
+		$connected = self::claude_connected();
+		echo '<p>' . ( $connected ? '✅ Claude Desktop ya está conectado a este hub.' : 'Cierra Claude Desktop, pulsa el botón y vuelve a abrirlo. Nada más.' ) . '</p>';
+		self::post_button( 'wpab_claude_config', 'claude', $connected ? 'Volver a conectar Claude Desktop' : 'Conectar Claude Desktop' );
+	}
+
+	/** Ruta de claude_desktop_config.json en este ordenador (el hub corre en tu equipo con Local). */
+	public static function claude_config_path() {
+		$home = getenv( 'USERPROFILE' ) ? getenv( 'USERPROFILE' ) : getenv( 'HOME' );
+		if ( 'Darwin' === PHP_OS_FAMILY ) {
+			return $home ? $home . '/Library/Application Support/Claude/claude_desktop_config.json' : '';
+		}
+		$local   = getenv( 'LOCALAPPDATA' ) ? getenv( 'LOCALAPPDATA' ) : $home . '\AppData\Local';
+		$roaming = getenv( 'APPDATA' ) ? getenv( 'APPDATA' ) : $home . '\AppData\Roaming';
+		// Claude Desktop de la Microsoft Store usa Local\Claude-Data\claude_<id>\; el instalador clásico, Roaming\Claude\.
+		$candidates = array_merge(
+			(array) glob( $local . '\Claude-Data\claude_*\claude_desktop_config.json' ),
+			array( $roaming . '\Claude\claude_desktop_config.json' )
+		);
+		foreach ( $candidates as $file ) {
+			if ( is_file( $file ) ) {
+				return $file;
+			}
+		}
+		$dirs = (array) glob( $local . '\Claude-Data\claude_*', GLOB_ONLYDIR );
+		return $dirs ? $dirs[0] . '\claude_desktop_config.json' : $roaming . '\Claude\claude_desktop_config.json';
+	}
+
+	private static function claude_connected() {
+		$path   = self::claude_config_path();
+		$config = $path && is_file( $path ) ? json_decode( (string) file_get_contents( $path ), true ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		return rest_url( 'wpab/mcp' ) === ( $config['mcpServers']['wp-agent-bridge']['env']['WP_API_URL'] ?? '' );
+	}
+
+	/**
+	 * Añade o sustituye el servidor "wp-agent-bridge" sin tocar el resto. Deja copia en .bak.
+	 *
+	 * @param string $path   Ruta del archivo.
+	 * @param array  $server Bloque del servidor.
+	 * @return true|WP_Error
+	 */
+	public static function write_claude_config( $path, array $server ) {
+		if ( ! $path || ! is_dir( dirname( $path ) ) ) {
+			return new WP_Error( 'wpab_claude_missing', 'No encuentro Claude Desktop en este ordenador.' );
+		}
+		$config = new stdClass();
+		if ( is_file( $path ) ) {
+			// Objetos (no arrays) para que los {} vacíos del archivo sigan siendo {} al guardar.
+			$config = json_decode( (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			if ( ! $config instanceof stdClass ) {
+				return new WP_Error( 'wpab_claude_json', 'El archivo de Claude Desktop no es JSON válido; no lo toco.' );
+			}
+			copy( $path, $path . '.bak' );
+		}
+		if ( ! isset( $config->mcpServers ) || ! $config->mcpServers instanceof stdClass ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			$config->mcpServers = new stdClass(); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		}
+		$config->mcpServers->{'wp-agent-bridge'} = $server; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		$json = wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		return $json && file_put_contents( $path, $json ) ? true : new WP_Error( 'wpab_claude_write', 'No se pudo escribir ' . $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 	}
 
 	public static function handle_claude_config() {
@@ -358,25 +414,25 @@ class WPAB_Hub {
 		if ( is_wp_error( $created ) ) {
 			WPAB_Settings::back( 'No se pudo crear la contraseña de aplicación: ' . $created->get_error_message() );
 		}
-		$config = array(
-			'mcpServers' => array(
-				'wp-agent-bridge' => array(
-					'command' => 'npx',
-					'args'    => array( '-y', '@automattic/mcp-wordpress-remote@latest' ),
-					'env'     => array(
-						'WP_API_URL'                   => rest_url( 'wpab/mcp' ),
-						'WP_API_USERNAME'              => $user->user_login,
-						'WP_API_PASSWORD'              => $created[0],
-						'OAUTH_ENABLED'                => 'false',
-						'WP_API_TIMEOUT_MS'            => '600000',
-						// Node no confía en el certificado de Local; solo afecta a la conexión con este hub.
-						'NODE_TLS_REJECT_UNAUTHORIZED' => '0',
-					),
-				),
+		$server = array(
+			'command' => 'npx',
+			'args'    => array( '-y', '@automattic/mcp-wordpress-remote@latest' ),
+			'env'     => array(
+				'WP_API_URL'                   => rest_url( 'wpab/mcp' ),
+				'WP_API_USERNAME'              => $user->user_login,
+				'WP_API_PASSWORD'              => $created[0],
+				'OAUTH_ENABLED'                => 'false',
+				'WP_API_TIMEOUT_MS'            => '600000',
+				// Node no confía en el certificado de Local; solo afecta a la conexión con este hub.
+				'NODE_TLS_REJECT_UNAUTHORIZED' => '0',
 			),
 		);
-		set_transient( 'wpab_claude_json_' . $user->ID, wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), 2 * MINUTE_IN_SECONDS );
-		WPAB_Settings::back();
+		$written = self::write_claude_config( self::claude_config_path(), $server );
+		if ( true === $written ) {
+			WPAB_Settings::back( 'Listo. Abre Claude Desktop (si estaba abierto, ciérralo del todo, también desde la bandeja, y vuelve a abrirlo).' );
+		}
+		set_transient( 'wpab_claude_json_' . $user->ID, wp_json_encode( array( 'mcpServers' => array( 'wp-agent-bridge' => $server ) ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), 2 * MINUTE_IN_SECONDS );
+		WPAB_Settings::back( $written->get_error_message() );
 	}
 
 	private static function post_button( $action, $id, $label, $confirm = '' ) {

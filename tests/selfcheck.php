@@ -27,6 +27,8 @@ function wp_salt( $s ) { return "salt-$s"; }
 function current_time() { return '2026-12-03 00:00:00'; }
 function add_action() {}
 function add_filter() {}
+function wp_json_encode( $v, $f = 0 ) { return json_encode( $v, $f ); }
+function rest_url( $p ) { return 'https://hubmdp.local/wp-json/' . $p; }
 
 require WPAB_DIR . 'includes/site/class-wpab-token.php';
 require WPAB_DIR . 'includes/hub/class-wpab-sites.php';
@@ -77,6 +79,23 @@ $r = WPAB_Hub::run( array( 'sites' => array( 'a', 'b', 'c', 'd', 'e', 'f', 'g' )
 check( 'lote de 5, fallos anotados, 2 pendientes', 5 === $r['done'] && 5 === $r['failed'] && array( 'f', 'g' ) === $r['pending'] );
 $r = WPAB_Hub::run( array( 'sites' => array( 'a', 'b' ), 'ability' => 'wpab/update' ) );
 check( 'update va de una en una', 1 === $r['done'] && array( 'b' ) === $r['pending'] );
+
+// Configuración de Claude Desktop: conserva lo que había y deja copia.
+$dir  = sys_get_temp_dir() . '/wpab-claude-' . getmypid();
+@mkdir( $dir );
+$path = $dir . '/claude_desktop_config.json';
+file_put_contents( $path, '{"mcpServers":{"otro":{"command":"x"}},"preferences":{}}' );
+$server = array( 'command' => 'npx', 'env' => array( 'WP_API_URL' => 'https://hubmdp.local/wp-json/wpab/mcp' ) );
+check( 'escribe la config de Claude', true === WPAB_Hub::write_claude_config( $path, $server ) );
+$saved = json_decode( file_get_contents( $path ), true );
+check( 'conserva otros servidores y añade el nuestro', 'x' === $saved['mcpServers']['otro']['command'] && 'npx' === $saved['mcpServers']['wp-agent-bridge']['command'] );
+check( 'los {} vacíos siguen siendo {}', false !== strpos( file_get_contents( $path ), '"preferences": {}' ) );
+check( 'deja copia .bak', is_file( $path . '.bak' ) );
+file_put_contents( $path, '{roto' );
+check( 'JSON roto: no lo toca', is_wp_error( WPAB_Hub::write_claude_config( $path, $server ) ) && '{roto' === file_get_contents( $path ) );
+check( 'sin Claude instalado: error', is_wp_error( WPAB_Hub::write_claude_config( $dir . '/no-existe/c.json', $server ) ) );
+array_map( 'unlink', glob( $dir . '/*' ) );
+rmdir( $dir );
 
 echo empty( $GLOBALS['failed'] ) ? "\nTodo OK\n" : "\nHAY FALLOS\n";
 exit( empty( $GLOBALS['failed'] ) ? 0 : 1 );

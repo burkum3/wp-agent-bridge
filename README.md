@@ -74,12 +74,16 @@ Abilities que el hub ofrece a Claude (servidor MCP `wpab-hub`):
 
 ## 3. Conectar Claude Desktop con el hub
 
-El archivo de configuración de Claude Desktop en Windows es `%APPDATA%\Claude\claude_desktop_config.json`. También puedes abrirlo desde Claude Desktop en **Configuración → Desarrollador → Editar configuración**. Después de cambiarlo, cierra Claude Desktop del todo (también desde la bandeja del sistema) y vuelve a abrirlo.
+El archivo de configuración de Claude Desktop en Windows es `claude_desktop_config.json`, dentro de `%LOCALAPPDATA%\Claude-Data\claude_…\` (versión de la Microsoft Store) o de `%APPDATA%\Claude\` (instalador clásico). También puedes abrirlo desde Claude Desktop en **Configuración → Desarrollador → Editar configuración**. Después de cambiarlo, cierra Claude Desktop del todo (también desde la bandeja del sistema) y vuelve a abrirlo.
 
-### Opción A (recomendada): HTTP con `@automattic/mcp-wordpress-remote`
+### Opción A (recomendada): un botón
 
 1. Necesitas Node.js instalado (`npx`).
-2. En el hub, ve a **Ajustes → WP Agent Bridge → Conectar Claude Desktop** y pulsa **Generar configuración para Claude Desktop**. El hub crea la contraseña de aplicación de tu usuario y te muestra el JSON completo, ya relleno. Pulsa **Copiar**, pégalo en `claude_desktop_config.json` y reinicia Claude Desktop. Si vuelves a pulsar el botón, la contraseña anterior se sustituye.
+2. Cierra Claude Desktop (también desde la bandeja del sistema).
+3. En el hub, ve a **Ajustes → WP Agent Bridge → Conectar Claude Desktop** y pulsa **Conectar Claude Desktop**.
+4. Abre Claude Desktop. Ya está.
+
+El botón crea una contraseña de aplicación para tu usuario (y sustituye la anterior si la había) y añade el servidor `wp-agent-bridge` al archivo de configuración de Claude Desktop. No toca nada más de ese archivo y deja una copia `.bak`. Encuentra el archivo tanto en la versión de la Microsoft Store (`%LOCALAPPDATA%\Claude-Data\claude_…\`) como en la del instalador clásico (`%APPDATA%\Claude\`). Si no puede escribirlo, te muestra el JSON para copiarlo a mano. El panel indica si Claude Desktop ya está conectado.
 
 Si prefieres hacerlo a mano, crea la contraseña en **Usuarios → Perfil → Contraseñas de aplicación** y usa esta plantilla:
 
